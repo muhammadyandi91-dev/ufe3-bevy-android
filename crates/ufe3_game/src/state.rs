@@ -17,7 +17,7 @@ pub enum FighterSlot {
     Player2,
 }
 
-#[derive(Resource, Default)]
+#[derive(Resource,)]
 pub struct SelectedRoster {
     pub game_mode: GameMode,
     pub player_index: usize,
