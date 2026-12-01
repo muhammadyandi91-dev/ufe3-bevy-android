@@ -1,0 +1,86 @@
+name: Build Android APK (UFE3 Bevy Port)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-android-apk:
+    name: Compile Release APK (aarch64)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libudev-dev cmake ninja-build python3-pil
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264'
+
+      - name: Configure Android Environment Variables
+        run: |
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
+
+      - name: Setup Rust & Target aarch64-linux-android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo Dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-apk
+        uses: cargo-bins/cargo-binstall@main
+        with:
+          package: cargo-apk
+          version: latest
+
+      - name: Ensure Assets and Launcher Icon Exist
+        run: |
+          mkdir -p assets
+          if [ ! -f "crates/ufe3_game/android_res/mipmap-xxxhdpi/ic_launcher.png" ]; then
+            python3 - << 'EOF'
+          import os
+          from PIL import Image, ImageDraw
+          sizes = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96, "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
+          for folder, sz in sizes.items():
+              out_dir = os.path.join("crates/ufe3_game/android_res", folder)
+              os.makedirs(out_dir, exist_ok=True)
+              img = Image.new("RGBA", (sz, sz), (24, 28, 38, 255))
+              draw = ImageDraw.Draw(img)
+              m = int(sz * 0.08)
+              draw.ellipse([m, m, sz - m, sz - m], fill=(210, 35, 35, 255), outline=(235, 240, 245, 255), width=max(2, sz // 24))
+              ct = int(sz * 0.14)
+              cx, cy = sz // 2, int(sz * 0.58)
+              draw.ellipse([cx - ct, cy - ct, cx + ct, cy + ct], fill=(40, 200, 255, 255), outline=(255, 255, 255, 255), width=max(1, sz // 32))
+              img.save(os.path.join(out_dir, "ic_launcher.png"))
+          EOF
+          fi
+
+      - name: Build Release APK
+        run: cargo apk build --release -p ufe3_game
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltramanFE3-Android-APK
+          path: target/release/apk/*.apk
+          if-no-files-found: error
+          
