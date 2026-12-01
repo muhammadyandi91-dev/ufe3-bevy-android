@@ -47,10 +47,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Install cargo-apk
-        uses: cargo-bins/cargo-binstall@main
-        with:
-          package: cargo-apk
-          version: latest
+        run: cargo install cargo-apk --locked
 
       - name: Ensure Assets and Launcher Icon Exist
         run: |
