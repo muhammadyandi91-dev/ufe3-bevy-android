@@ -5,7 +5,7 @@ edition = "2021"
 
 [lib]
 name = "ufe3_game"
-crate-type = ["cdylib", "rlib"]
+crate-type = ["cdylib"]
 
 [dependencies]
 bevy = { version = "0.15", features = ["android-game-activity"] }
